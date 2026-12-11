@@ -1,47 +1,52 @@
 import re
+from pathlib import Path
 import pandas as pd
 import streamlit as st
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 # Load the dataset
-df = pd.read_excel('kaizen.xlsx')
+df = pd.read_excel(Path(__file__).resolve().with_name('kaizen.xlsx'))
 
 def preprocess_text(text):
-    text = str(text).lower()
-    text = re.sub(r'\W+', ' ', text) 
-    return text
+    if pd.isna(text):
+        return ""
+    return re.sub(r'\W+', ' ', str(text).lower()).strip()
 
 df['Theme Title'] = df['Theme Title'].apply(preprocess_text)
 
 def search_themes(query, df, threshold=0.15):
-    vectorizer = TfidfVectorizer(stop_words='english', ngram_range=(1, 2), min_df=1)
-    tfidf_matrix = vectorizer.fit_transform(df['Theme Title'])
-
+    if not 0 <= threshold <= 1:
+        raise ValueError("threshold must be between zero and one")
     query = preprocess_text(query)
+    empty = df.iloc[0:0].copy()
+    empty['Similarity'] = pd.Series(dtype=float)
+    if not query or df.empty:
+        return empty
+    vectorizer = TfidfVectorizer(stop_words='english', ngram_range=(1, 2), min_df=1)
+    try:
+        tfidf_matrix = vectorizer.fit_transform(df['Theme Title'].apply(preprocess_text))
+    except ValueError as exc:
+        if 'empty vocabulary' not in str(exc):
+            raise
+        return empty
     query_vec = vectorizer.transform([query])
     similarity = cosine_similarity(query_vec, tfidf_matrix).flatten()
     relevant_indices = similarity > threshold
-
     results = df.loc[relevant_indices].copy()
     results['Similarity'] = similarity[relevant_indices]
-    results = results.sort_values(by='Similarity', ascending=False)
-    return results
+    return results.sort_values(by='Similarity', ascending=False)
 
 def recommend_departments(theme_title, df):
-    filtered_df = df[df['Theme Title'] == theme_title]
-    if not filtered_df.empty:
-        departments_series = filtered_df['Recommended Departments']
-        departments_series = departments_series.dropna()
-        departments_series = departments_series[departments_series.str.strip() != '']
-        if not departments_series.empty:
-            combined_departments = '\n'.join(departments_series)
-            departments_list = combined_departments.split('\n')
-            return pd.DataFrame(departments_list, columns=['Recommended Departments'])
-        else:
-            return pd.DataFrame(['No recommendations found'], columns=['Recommended Departments'])
-    else:
-        return pd.DataFrame(['No recommendations found'], columns=['Recommended Departments'])
+    filtered = df.loc[df['Theme Title'].apply(preprocess_text) == preprocess_text(theme_title), 'Recommended Departments']
+    departments = []
+    for value in filtered.dropna():
+        for item in str(value).splitlines():
+            item = item.strip()
+            if item and item not in departments:
+                departments.append(item)
+    return pd.DataFrame(departments or ['No recommendations found'], columns=['Recommended Departments'])
+
 
 def main():
     st.set_page_config(page_title="Kaizen Theme Search & Recommendation System", layout="wide")
@@ -165,7 +170,7 @@ def main():
             st.markdown("<h3>Recommended Departments</h3>", unsafe_allow_html=True)
             if not recommended_depts.empty:
                 for department in recommended_depts['Recommended Departments']:
-                    st.markdown(f"<p>- {department}</p>", unsafe_allow_html=True)
+                    st.text(f"- {department}")
             else:
                 st.markdown("<p>No recommendations found.</p>", unsafe_allow_html=True)
         elif not st.session_state.results.empty:
