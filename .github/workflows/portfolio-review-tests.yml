@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install pandas openpyxl scikit-learn streamlit
-      - run: python -m compileall -q app.py
-      - run: python -c "import pandas as pd; x=pd.read_excel('kaizen.xlsx'); assert not x.empty; print('Workbook readable; shape',x.shape)"
-      - run: python -m unittest discover -s tests -v
+      - run: python -m pip install -r requirements.txt coverage ruff
+      - run: ruff check recommendation.py app.py tests
+      - run: python -m coverage run --source=recommendation -m unittest discover -s tests -v
+      - run: python -m coverage report -m
