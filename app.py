@@ -1,9 +1,12 @@
 """Local demonstration; only approved, non-sensitive input is supported."""
 import os
 from pathlib import Path
+
 import pandas as pd
 import streamlit as st
-from recommendation import search_themes, recommend_departments
+
+from recommendation import recommend_departments, search_themes
+
 
 def main():
     st.set_page_config(page_title="Kaizen Theme Search", layout="wide")

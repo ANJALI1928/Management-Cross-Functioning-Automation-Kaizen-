@@ -1,6 +1,8 @@
 import unittest
 from pathlib import Path
+
 from streamlit.testing.v1 import AppTest
+
 
 class AppTests(unittest.TestCase):
     def test_demo_search(self):

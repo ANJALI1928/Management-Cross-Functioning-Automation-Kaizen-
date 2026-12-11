@@ -1,6 +1,9 @@
 import unittest
+
 import pandas as pd
-from recommendation import preprocess_text, search_themes, recommend_departments
+
+from recommendation import preprocess_text, recommend_departments, search_themes
+
 
 class LogicTests(unittest.TestCase):
     def setUp(self):
